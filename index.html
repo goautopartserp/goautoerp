@@ -5504,6 +5504,26 @@ let applyingRemote = false;
 
 initFirebaseIfConfigured();
 syncAppView();
-</script>
+// Auto-sync listener (5506 පේළියට පහළින්, </script> ට කලින්)
+  if (typeof fbDb !== "undefined" && fbDb && typeof fbPathRef !== "undefined" && fbPathRef) {
+    fbPathRef.on("value", (snapshot) => {
+      if (!snapshot.exists()) return;
+      if (typeof applyingRemote !== "undefined" && applyingRemote) return;
+
+      const remoteData = snapshot.val();
+      if (typeof applyingRemote !== "undefined") applyingRemote = true;
+      try {
+        if (typeof applyRemoteState === "function") {
+          applyRemoteState(remoteData);
+        } else if (typeof state !== "undefined") {
+          state = remoteData;
+          if (typeof saveState === "function") saveState(false);
+          if (typeof renderAll === "function") renderAll();
+        }
+      } finally {
+        if (typeof applyingRemote !== "undefined") applyingRemote = false;
+      }
+    });
+  }</script>
 </body>
 </html>
