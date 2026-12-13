@@ -5524,6 +5524,47 @@ syncAppView();
         if (typeof applyingRemote !== "undefined") applyingRemote = false;
       }
     });
-  }</script>
+ (function () {
+    const dbUrl = "https://goautopartserp-default-rtdb.asia-southeast1.firebasedatabase.app";
+    const dbPath = "go_auto_parts_v11_shared";
+
+    if (typeof firebase === "undefined" || !firebase.database) {
+      console.warn("Auto sync: Firebase database SDK load වී නැත.");
+      return;
+    }
+
+    if (!firebase.apps || firebase.apps.length === 0) {
+      firebase.initializeApp({ databaseURL: dbUrl });
+    }
+
+    const liveDb = firebase.database();
+    const liveRef = liveDb.ref(dbPath);
+    let syncingFromCloud = false;
+
+    liveRef.on("value", (snapshot) => {
+      if (!snapshot.exists() || syncingFromCloud) return;
+      const remoteData = snapshot.val();
+      syncingFromCloud = true;
+      try {
+        if (typeof applyRemoteState === "function") {
+          applyRemoteState(remoteData);
+        } else if (typeof state !== "undefined") {
+          state = remoteData;
+          if (typeof saveState === "function") saveState(false);
+          if (typeof renderAll === "function") renderAll();
+        }
+      } finally {
+        syncingFromCloud = false;
+      }
+    }, (err) => {
+      console.error("Realtime listener error:", err);
+    });
+
+    window.autoPushToFirebase = function (payloadObj) {
+      const dataToPush = payloadObj || (typeof state !== "undefined" ? state : null);
+      if (!dataToPush) return;
+      liveRef.set(dataToPush).catch((err) => console.error("Auto push error:", err));
+    };
+  })(); </script>
 </body>
 </html>
