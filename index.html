@@ -5565,6 +5565,9 @@ syncAppView();
       if (!dataToPush) return;
       liveRef.set(dataToPush).catch((err) => console.error("Auto push error:", err));
     };
+  setInterval(() => {
+  if (typeof syncAppView === "function") syncAppView();
+}, 5000);
   })(); </script>
 </body>
 </html>
