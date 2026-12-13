@@ -5563,11 +5563,84 @@ syncAppView();
         }
       }, (err) => {
         console.error("Firebase sync error:", err);
-        setSyncBadge("Sync Error (Local Cache)", false);
+  <script>
+(function () {
+  const FB_CFG_STORAGE = "go_auto_parts_v11_fb_cfg_v1";
+  const NODE_PATH = "go_auto_parts_v11_shared";
+  const FALLBACK_CFG = {
+    apiKey: "AIzaSyAzt-bu9Frdmfn0iZZe1kX0B801vOHT-DyE",
+    authDomain: "goautopartserp.firebaseapp.com",
+    databaseURL: "https://goautopartserp-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "goautopartserp"
+  };
+  let autoRef = null;
+  let applyingCloud = false;
+
+  function setSyncBadge(text, isLive = false) {
+    const badge = document.getElementById("syncStatusBadge");
+    if (!badge) return;
+    badge.textContent = text;
+    badge.style.background = isLive ? "rgba(16, 185, 129, 0.28)" : "rgba(255, 255, 255, 0.16)";
+    badge.style.color = isLive ? "#a7f3d0" : "#ffffff";
+    badge.style.cursor = "pointer";
+    badge.title = isLive ? "Firebase Live Connected (Click to Re-sync)" : "Click for 1-Click Live Sync";
+  }
+
+  function getEffectiveConfig() {
+    try {
+      const raw = localStorage.getItem(FB_CFG_STORAGE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.databaseURL) return parsed;
+      }
+    } catch (e) {}
+    try {
+      localStorage.setItem(FB_CFG_STORAGE, JSON.stringify(FALLBACK_CFG));
+    } catch (e) {}
+    return FALLBACK_CFG;
+  }
+
+  function startAutoFirebaseSync() {
+    try {
+      const cfg = getEffectiveConfig();
+      if (!window.firebase || !firebase.database) {
+        setSyncBadge("Local Cache (SDK Missing)", false);
+        return;
+      }
+      if (!firebase.apps || firebase.apps.length === 0) {
+        firebase.initializeApp(cfg);
+      }
+
+      const db = firebase.database();
+      autoRef = db.ref(NODE_PATH);
+      setSyncBadge("Firebase Live (v11)", true);
+
+      autoRef.off("value");
+      autoRef.on("value", (snap) => {
+        if (!snap.exists() || applyingCloud) return;
+        const remoteVal = snap.val();
+        if (!remoteVal || typeof remoteVal !== "object") return;
+
+        applyingCloud = true;
+        try {
+          if (typeof normalizeLoadedState === "function" && typeof state !== "undefined") {
+            const keepUser = state.sessionUserId;
+            state = normalizeLoadedState(remoteVal);
+            state.sessionUserId = keepUser;
+            localStorage.setItem("go_auto_parts_v11_state_v1", JSON.stringify(state));
+            if (typeof renderAll === "function") renderAll();
+          }
+          setSyncBadge("Firebase Live (v11)", true);
+        } finally {
+          applyingCloud = false;
+        }
+      }, (err) => {
+        console.error("Firebase sync error:", err);
+        setSyncBadge("Sync Error (Click Retry)", false);
       });
     } catch (e) {
       console.error("Auto sync init failed:", e);
-      setSyncBadge("Local Cache", false);
+      setSyncBadge("Local Cache (Click Sync)", false);
     }
   }
 
@@ -5583,6 +5656,13 @@ syncAppView();
     };
     saveState._wrappedForAutoSync = true;
   }
+
+  document.addEventListener("click", (ev) => {
+    const badge = ev.target && ev.target.closest("#syncStatusBadge");
+    if (badge) {
+      startAutoFirebaseSync();
+    }
+  });
 
   document.addEventListener("submit", (ev) => {
     if (ev.target && ev.target.id === "fbCfgForm") {
